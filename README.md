@@ -40,9 +40,9 @@ data:
   entity_id: media_player.office_zazzbot_media_console # optional if you only have one ZMC server
 ```
 
-## Installation (HACS / Marketplace Custom Repository)
+## Installation
 
-1. Open HACS (or Marketplace) in Home Assistant.
+1. Open Marketplace, (formerly HACS,) in Home Assistant.
 2. Go to **Integrations** -> menu (`...`) -> **Custom repositories**.
 3. Add `https://github.com/Wraithage/zazzbot-media-console-ha` as an **Integration**.
 4. Install **ZazzBot Media Console** and restart Home Assistant.
