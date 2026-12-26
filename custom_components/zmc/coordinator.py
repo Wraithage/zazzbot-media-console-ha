@@ -8,6 +8,7 @@ import time
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import ZmcApiClient, ZmcApiError
@@ -37,6 +38,8 @@ class ZmcDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.channels: list[dict[str, Any]] = []
         self.volumes: dict[str, float] = {}
         self.selected_target: str | None = None
+        self.selected_channel: str | None = None
+        self.busy: bool = False
         self._last_discovery_refresh: float = 0.0
         self._ws = client.create_ws_client(
             on_message=self._handle_ws_message,
@@ -56,11 +59,28 @@ class ZmcDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Stop the persistent WebSocket listener."""
         await self._ws.stop()
 
+    def _favorite_labels(self) -> list[str]:
+        """Return ordered human-readable labels for configured favorites."""
+        return [
+            str(fav.get("label") or fav.get("id"))
+            for fav in self.favorites
+            if fav.get("id")
+        ]
+
+    @property
+    def favorite_labels(self) -> list[str]:
+        """Public list of favorite labels."""
+        return self._favorite_labels()
+
     def _sync_selected_target(self, metadata: dict[str, Any]) -> None:
-        """Keep selected_target aligned with the active target while playing."""
+        """Keep selected_target and selected_channel aligned while playing."""
         active_target = metadata.get("target") or ""
         if metadata.get("is_playing") and active_target in self.devices:
             self.selected_target = active_target
+        if metadata.get("is_playing"):
+            ch_name = metadata.get("channel_name") or ""
+            if ch_name in self._favorite_labels():
+                self.selected_channel = ch_name
 
     def _handle_ws_state_change(self, connected: bool) -> None:
         """Notify entities when WS connectivity changes."""
@@ -114,6 +134,57 @@ class ZmcDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.selected_target = target
             self.async_update_listeners()
 
+    def set_selected_channel(self, channel: str) -> None:
+        """Persist the user's chosen favorite channel for subsequent play calls."""
+        if channel in self._favorite_labels():
+            self.selected_channel = channel
+            self.async_update_listeners()
+
+    async def async_play_channel(
+        self, channel: str, target: str | None = None
+    ) -> None:
+        """Start streaming a channel (favorite or catalog entry) to a target."""
+        resolved_target = target if target is not None else self.selected_target
+        if not resolved_target:
+            raise HomeAssistantError("No Cast target is selected for ZMC.")
+
+        channel_id = self.resolve_channel_id(channel)
+        if not channel_id:
+            raise HomeAssistantError(f"Unknown ZMC channel or favorite: {channel}")
+
+        self.busy = True
+        self.async_update_listeners()
+        try:
+            await self.client.async_play(resolved_target, channel_id)
+            if resolved_target in self.devices:
+                self.selected_target = resolved_target
+            if channel in self._favorite_labels():
+                self.selected_channel = channel
+            await self.async_request_refresh()
+        finally:
+            self.busy = False
+            self.async_update_listeners()
+
+    async def async_stop(self, target: str | None = None) -> None:
+        """Stop the active ZMC stream."""
+        resolved_target = (
+            target
+            or (self.data or {}).get("target")
+            or self.selected_target
+            or ""
+        )
+        if not resolved_target:
+            return
+
+        self.busy = True
+        self.async_update_listeners()
+        try:
+            await self.client.async_stop(resolved_target)
+            await self.async_request_refresh()
+        finally:
+            self.busy = False
+            self.async_update_listeners()
+
     async def async_set_volume(self, target: str, level: float) -> None:
         """Set volume for a Cast target via WebSocket."""
         clamped = max(0.0, min(1.0, float(level)))
@@ -128,23 +199,41 @@ class ZmcDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.channels = await self.client.async_get_channels()
         self._last_discovery_refresh = time.monotonic()
 
-        # Default to the first available target if none selected or old target vanished.
+        # Default to the first available target/favorite if unset or vanished.
         if self.devices and (
             self.selected_target is None or self.selected_target not in self.devices
         ):
             self.selected_target = self.devices[0]
+        labels = self._favorite_labels()
+        if labels and (
+            self.selected_channel is None or self.selected_channel not in labels
+        ):
+            self.selected_channel = labels[0]
 
     def resolve_channel_id(self, source_label: str) -> str | None:
-        """Map a human-readable source label (favorite or channel) to a ZMC channel ID."""
+        """Map a human-readable source label, number, or ID to a ZMC channel ID."""
+        needle = source_label.strip().lower()
         for fav in self.favorites:
-            label = fav.get("label") or fav.get("id")
-            if label == source_label or fav.get("id") == source_label:
-                return fav.get("id")
+            fav_id = str(fav.get("id") or "")
+            label = str(fav.get("label") or fav_id)
+            if (
+                label == source_label
+                or fav_id == source_label
+                or label.lower() == needle
+                or fav_id.lower() == needle
+            ):
+                return fav_id
         for ch in self.channels:
-            num = ch.get("num")
-            name = ch.get("name")
-            if source_label in (f"{num} - {name}", name, ch.get("id")):
-                return ch.get("id")
+            num = str(ch.get("num") or "")
+            name = str(ch.get("name") or "")
+            ch_id = str(ch.get("id") or "")
+            if (
+                source_label in (f"{num} - {name}", name, ch_id, num)
+                or name.lower() == needle
+                or ch_id.lower() == needle
+                or f"{num} - {name}".lower() == needle
+            ):
+                return ch_id
         return None
 
     async def _async_update_data(self) -> dict[str, Any]:

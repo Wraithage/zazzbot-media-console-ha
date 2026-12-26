@@ -2,7 +2,7 @@
 
 Custom Home Assistant integration for [ZazzBot Media Console (ZMC)](https://github.com/Wraithage/zazzbot-media-console).
 
-## Features (v0.2.0)
+## Features (v0.2.1)
 
 - UI-based setup (`config_flow`) with base URL and fallback polling interval
 - Persistent WebSocket (`/ws`) client with automatic reconnect backoff:
@@ -13,20 +13,27 @@ Custom Home Assistant integration for [ZazzBot Media Console (ZMC)](https://gith
 - Automatic discovery via ZMC's existing REST endpoints:
   - `/current_metadata` (playback state, track info, artwork)
   - `/devices` (Google Cast targets, exact friendly names preserved)
-  - `/api/favorites` (quick source list)
-  - `/api/channels` (channel ID lookup)
+  - `/api/favorites` (quick source and channel list)
+  - `/api/channels` (full catalog lookup for `zmc.play_channel`)
 - Native entities:
-  - `media_player`: state, now-playing metadata, artwork, source selection (favorites), volume set, stop / turn off, plus `ws_connected` and per-speaker `volumes` attributes
-  - `select`: active Google Cast target selector
+  - `media_player`: state, now-playing metadata, artwork, source selection (favorites), play / turn_on / stop / turn_off / toggle, volume set, plus `ws_connected`, `busy`, `selected_target`, `selected_channel`, and per-speaker `volumes` attributes
+  - `select` (Target): active Google Cast target selector
+  - `select` (Channel): favorite channel selector used by `turn_on` / `media_play` / `toggle`
+- Service:
+  - `zmc.play_channel`: start streaming any favorite or `/api/channels` entry by label, ID, number, or name (with optional `target` and `entity_id`)
 
-## Planned / Optional Next Steps
+## Service Example
 
-- Optional config toggle to expose all `/api/channels` entries or a custom `zmc.play_channel` service
-- GitHub release tag for HACS custom repository installation
+```yaml
+action: zmc.play_channel
+data:
+  channel: "40" # or "Liquid Metal", "liquidmetal", or any /api/channels entry
+  target: "Office" # optional; defaults to the currently selected target
+```
 
-## Installation (HACS Custom Repository)
+## Installation (HACS / Marketplace Custom Repository)
 
-1. Open HACS in Home Assistant.
+1. Open HACS (or Marketplace) in Home Assistant.
 2. Go to **Integrations** -> menu (`...`) -> **Custom repositories**.
 3. Add `https://github.com/Wraithage/zazzbot-media-console-ha` as an **Integration**.
 4. Install **ZazzBot Media Console** and restart Home Assistant.

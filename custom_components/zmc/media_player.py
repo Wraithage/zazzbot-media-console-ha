@@ -40,7 +40,9 @@ class ZmcMediaPlayer(CoordinatorEntity[ZmcDataUpdateCoordinator], MediaPlayerEnt
     _attr_device_class = MediaPlayerDeviceClass.SPEAKER
     _attr_media_content_type = MediaType.MUSIC
     _attr_supported_features = (
-        MediaPlayerEntityFeature.STOP
+        MediaPlayerEntityFeature.PLAY
+        | MediaPlayerEntityFeature.STOP
+        | MediaPlayerEntityFeature.TURN_ON
         | MediaPlayerEntityFeature.TURN_OFF
         | MediaPlayerEntityFeature.SELECT_SOURCE
         | MediaPlayerEntityFeature.VOLUME_SET
@@ -98,11 +100,7 @@ class ZmcMediaPlayer(CoordinatorEntity[ZmcDataUpdateCoordinator], MediaPlayerEnt
     @property
     def source_list(self) -> list[str]:
         """Expose configured favorites as the quick source list."""
-        return [
-            fav.get("label") or fav.get("id")
-            for fav in self.coordinator.favorites
-            if fav.get("id")
-        ]
+        return self.coordinator.favorite_labels
 
     @property
     def volume_level(self) -> float | None:
@@ -117,6 +115,8 @@ class ZmcMediaPlayer(CoordinatorEntity[ZmcDataUpdateCoordinator], MediaPlayerEnt
         return {
             "target": self._meta.get("target") or "",
             "selected_target": self.coordinator.selected_target or "",
+            "selected_channel": self.coordinator.selected_channel or "",
+            "busy": self.coordinator.busy,
             "channel_number": self._meta.get("channel_number") or "",
             "show_title": self._meta.get("show_title") or "",
             "release_year": self._meta.get("release_year") or "",
@@ -136,32 +136,34 @@ class ZmcMediaPlayer(CoordinatorEntity[ZmcDataUpdateCoordinator], MediaPlayerEnt
 
     async def async_select_source(self, source: str) -> None:
         """Start streaming the selected source to the currently selected target."""
-        target = self.coordinator.selected_target
-        if not target:
-            raise HomeAssistantError("No Cast target is selected for ZMC.")
-
-        channel_id = self.coordinator.resolve_channel_id(source)
-        if not channel_id:
-            raise HomeAssistantError(f"Unknown ZMC channel or favorite: {source}")
-
         try:
-            await self.coordinator.client.async_play(target, channel_id)
+            await self.coordinator.async_play_channel(source)
         except ZmcApiError as err:
             raise HomeAssistantError(f"Failed to start ZMC playback: {err}") from err
 
-        await self.coordinator.async_request_refresh()
+    async def async_media_play(self) -> None:
+        """Start streaming the currently selected favorite channel and target."""
+        channel = self.coordinator.selected_channel
+        if not channel:
+            labels = self.coordinator.favorite_labels
+            if not labels:
+                raise HomeAssistantError("No ZMC favorite channel is available to play.")
+            channel = labels[0]
+        try:
+            await self.coordinator.async_play_channel(channel)
+        except ZmcApiError as err:
+            raise HomeAssistantError(f"Failed to start ZMC playback: {err}") from err
+
+    async def async_turn_on(self) -> None:
+        """Alias turn_on to play for convenience in HA cards and automations."""
+        await self.async_media_play()
 
     async def async_media_stop(self) -> None:
         """Stop the active ZMC stream."""
-        target = self._meta.get("target") or self.coordinator.selected_target or ""
-        if not target:
-            return
         try:
-            await self.coordinator.client.async_stop(target)
+            await self.coordinator.async_stop()
         except ZmcApiError as err:
             raise HomeAssistantError(f"Failed to stop ZMC playback: {err}") from err
-
-        await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self) -> None:
         """Alias turn_off to stop for convenience in HA cards and automations."""

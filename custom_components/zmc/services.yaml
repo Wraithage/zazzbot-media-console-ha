@@ -1,0 +1,28 @@
+play_channel:
+  name: Play channel
+  description: >-
+    Start streaming any ZMC favorite or channel (by ID, number, label, or name)
+    to the specified or currently selected Google Cast target.
+  fields:
+    entity_id:
+      name: Entity
+      description: Optional ZMC media_player entity (required only if multiple instances exist).
+      required: false
+      selector:
+        entity:
+          integration: zmc
+          domain: media_player
+    channel:
+      name: Channel
+      description: Favorite label, channel ID, channel number, or channel name (e.g. "Liquid Metal", "40", or "liquidmetal").
+      required: true
+      example: "Liquid Metal"
+      selector:
+        text:
+    target:
+      name: Target
+      description: Optional Google Cast target friendly name (exact match, preserves trailing spaces). Defaults to the selected target.
+      required: false
+      example: "Office"
+      selector:
+        text:
