@@ -43,7 +43,7 @@ data:
 ## Installation
 
 1. Open Marketplace, (formerly HACS,) in Home Assistant.
-2. Go to **Integrations** -> menu (`...`) -> **Custom repositories**.
-3. Add `https://github.com/Wraithage/zazzbot-media-console-ha` as an **Integration**.
+2. Go to **Browse** -> **Add from link**.
+3. Enter `https://github.com/Wraithage/zazzbot-media-console-ha` in the **GitHub link** text box.
 4. Install **ZazzBot Media Console** and restart Home Assistant.
 5. Add it under **Settings -> Devices & Services -> Add Integration -> ZazzBot Media Console**.
