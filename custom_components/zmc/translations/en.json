@@ -1,0 +1,21 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to ZazzBot Media Console",
+        "description": "Enter the base URL of your ZMC instance (for example http://192.168.1.100:8080).",
+        "data": {
+          "base_url": "Base URL",
+          "scan_interval": "Polling interval (seconds)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect to ZMC at that URL.",
+      "invalid_response": "Connected, but ZMC returned an unexpected API response."
+    },
+    "abort": {
+      "already_configured": "This ZMC instance is already configured."
+    }
+  }
+}

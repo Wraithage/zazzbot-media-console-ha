@@ -1,0 +1,10 @@
+{
+  "domain": "zmc",
+  "name": "ZazzBot Media Console",
+  "codeowners": ["@Wraithage"],
+  "config_flow": true,
+  "documentation": "https://github.com/Wraithage/zazzbot-media-console-ha",
+  "iot_class": "local_push",
+  "requirements": [],
+  "version": "0.2.0"
+}
