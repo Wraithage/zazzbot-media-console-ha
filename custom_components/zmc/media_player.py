@@ -168,3 +168,10 @@ class ZmcMediaPlayer(CoordinatorEntity[ZmcDataUpdateCoordinator], MediaPlayerEnt
     async def async_turn_off(self) -> None:
         """Alias turn_off to stop for convenience in HA cards and automations."""
         await self.async_media_stop()
+
+    async def async_toggle(self) -> None:
+        """Toggle between playing and idle (HA's default treats IDLE as on)."""
+        if self.state == MediaPlayerState.PLAYING:
+            await self.async_media_stop()
+        else:
+            await self.async_media_play()

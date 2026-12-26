@@ -2,7 +2,7 @@
 
 Custom Home Assistant integration for [ZazzBot Media Console (ZMC)](https://github.com/Wraithage/zazzbot-media-console).
 
-## Features (v0.2.1)
+## Features (v0.2.2)
 
 - UI-based setup (`config_flow`) with base URL and fallback polling interval
 - Persistent WebSocket (`/ws`) client with automatic reconnect backoff:
