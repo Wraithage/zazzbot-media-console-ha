@@ -20,15 +20,24 @@ Custom Home Assistant integration for [ZazzBot Media Console (ZMC)](https://gith
   - `select` (Target): active Google Cast target selector
   - `select` (Channel): favorite channel selector used by `turn_on` / `media_play` / `toggle`
 - Service:
-  - `zmc.play_channel`: start streaming any favorite or `/api/channels` entry by label, ID, number, or name (with optional `target` and `entity_id`)
+  - `zmc.play_channel`: play any channel from ZMC's full channel catalog (not just your favorites) from a button, script, or automation
 
-## Service Example
+## Playing Non-Favorite Channels (`zmc.play_channel`)
+
+The **Channel** dropdown only lists the favorites configured in ZMC so the list stays manageable. Use the `zmc.play_channel` action when you want a button, script, or automation to tune any other channel in ZMC's catalog.
+
+Parameters (inside `data:`):
+
+- `channel` (required): Which channel to play. Accepts a favorite label, channel ID, channel number, or channel name (for example, `"40"`, `"Liquid Metal"`, or `"liquidmetal"`).
+- `target` (optional): Which **Google Cast speaker or group** to play on. This is a ZMC Cast device name, not a Home Assistant entity ID. If omitted, it uses whatever is currently chosen in the **Target** dropdown. Trailing spaces in Cast group names are preserved as-is, so match the exact name shown in the dropdown.
+- `entity_id` (optional): Which **ZMC integration instance** to send the command to (for example, `media_player.office_zazzbot_media_console`). Only needed if you have more than one ZMC server configured in Home Assistant.
 
 ```yaml
 action: zmc.play_channel
 data:
-  channel: "40" # or "Liquid Metal", "liquidmetal", or any /api/channels entry
-  target: "Office" # optional; defaults to the currently selected target
+  channel: "40"
+  target: "Office"
+  entity_id: media_player.office_zazzbot_media_console # optional if you only have one ZMC server
 ```
 
 ## Installation (HACS / Marketplace Custom Repository)
